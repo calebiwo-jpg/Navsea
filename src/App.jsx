@@ -96,12 +96,31 @@ const arrivalLabel = arrivalTime && !Number.isNaN(arrivalTime.getTime())
               <label className="port-field"><span>DESTINATION PORT</span><div className="field-inner"><span className="field-dot destination"></span><select value={to} onChange={e=>setPort('to',e.target.value)}>{PORTS.map(p=><option key={p.id} value={p.id}>{p.name} — {p.country}</option>)}</select></div></label>
               <label className="speed-field"><span>VESSEL SPEED</span><div className="speed-input"><input type="number" min="1" max="40" value={speed} onChange={e=>setSpeed(e.target.value)}/><span>kn</span></div></label>
             </div>
+            <div className="schedule-field">
+  <label htmlFor="departure-time">
+    PLANNED DEPARTURE (DEVICE LOCAL TIME)
+  </label>
+  <input
+    id="departure-time"
+    type="datetime-local"
+    value={departureTime}
+    onChange={e=>setDepartureTime(e.target.value)}
+  />
+</div>
             {!valid&&<div className="inline-warning">Select two different ports to calculate a route.</div>}
             <div className="metrics">
               <div className="metric"><small>EST. DISTANCE</small><strong>{valid?format(nm):'—'} <em>NM</em></strong><span>Great-circle estimate</span></div>
               <div className="metric"><small>EST. UNDERWAY TIME</small><strong>{eta}</strong><span>At {speed||'—'} knots, continuous</span></div>
               <div className="metric"><small>ROUTE STATUS</small><strong className="metric-status"><span className="live-dot"></span>{valid?'Calculated':'Awaiting ports'}</strong><span>Not navigationally validated</span></div>
             </div>
+            <div className="arrival-summary">
+  <span>ESTIMATED ARRIVAL</span>
+  <strong>{arrivalLabel}</strong>
+  <small>
+    Based on direct-distance estimates and constant vessel speed.
+    Time is displayed in your device's local timezone.
+  </small>
+</div>
           </section>
           <div className="map-section">
             <div className="map-title"><div><div className="eyebrow">LIVE MAP CANVAS</div><h2>Global maritime view</h2></div><div className="map-legend"><span><i className="legend-origin"></i> Departure</span><span><i className="legend-dest"></i> Destination</span><span><i className="legend-line"></i> Direct estimate</span></div></div>
