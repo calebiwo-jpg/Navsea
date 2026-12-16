@@ -76,14 +76,28 @@ function greatCirclePoints(a, b, segments = 80) {
   return points;
 }
 function FitRoute({points}) {
-  const map=useMap();
-  React.useEffect(()=>{ if(points.length===2) map.fitBounds(points.map(p=>[p.lat,p.lng]),{padding:[70,70],maxZoom:5}); },[points,map]);
+  const map = useMap();
+
+  React.useEffect(() => {
+    if (points.length >= 2) {
+      map.fitBounds(
+        points.map(p => [p.lat, p.lng]),
+        {
+          padding: [70, 70],
+          maxZoom: 5
+        }
+      );
+    }
+  }, [points, map]);
+
   return null;
+}
 }
 function App() {
   const [query,setQuery]=useState('');
   const [from,setFrom]=useState(PORTS[0].id);
   const [to,setTo]=useState(PORTS[3].id);
+  const [waypoints,setWaypoints]=useState([]);
   const [speed,setSpeed]=useState('14');
   const [departureTime,setDepartureTime]=useState('');
   const [activeTab,setActiveTab]=useState('voyage');
@@ -101,9 +115,26 @@ useEffect(() => {
   localStorage.setItem('navsea-voyages', JSON.stringify(savedVoyages));
 }, [savedVoyages]);
   const filtered=useMemo(()=>PORTS.filter(p=>(p.name+' '+p.country+' '+p.region).toLowerCase().includes(query.toLowerCase())),[query]);
-  const departure=PORTS.find(p=>p.id===from), destination=PORTS.find(p=>p.id===to);
-  const valid=departure && destination && from!==to;
-  const nm=valid?distanceNm(departure,destination):0;
+const departure = PORTS.find(p => p.id === from);
+const destination = PORTS.find(p => p.id === to);
+
+const valid = departure && destination && from !== to;
+
+const selectedWaypoints = waypoints
+  .map(id => PORTS.find(p => p.id === id))
+  .filter(Boolean);
+
+const route = valid
+  ? [departure, ...selectedWaypoints, destination]
+  : [];
+
+const nm = valid
+  ? route.slice(1).reduce(
+      (total, point, index) =>
+        total + distanceNm(route[index], point),
+      0
+    )
+  : 0;
   const speedKn = Number(speed);
 const validSpeed = Number.isFinite(speedKn) && speedKn >= 1 && speedKn <= 40;
 const hours = valid && validSpeed ? nm / speedKn : 0;
@@ -119,14 +150,52 @@ const arrivalLabel = arrivalTime && !Number.isNaN(arrivalTime.getTime())
       timeStyle: 'short'
     })
   : 'Choose departure time';
-  const route = valid ? [departure, destination] : [];
-
-const routeCoordinates = valid
-  ? greatCirclePoints(departure, destination)
+  const routeSegments = valid
+  ? route.slice(1).map((point, index) =>
+      greatCirclePoints(route[index], point)
+    )
   : [];
   const selectPort=(id)=>{ if(!from || from===to) setFrom(id); else setTo(id); };
-  const swap=()=>{setFrom(to);setTo(from);};
-  const setPort=(which,id)=>{which==='from'?setFrom(id):setTo(id);};
+const swap = () => {
+  setFrom(to);
+  setTo(from);
+  setWaypoints(previous => [...previous].reverse());
+};
+
+const setPort = (which, id) => {
+  if (which === 'from') {
+    setFrom(id);
+  } else {
+    setTo(id);
+  }
+
+  setWaypoints(previous =>
+    previous.filter(waypoint => waypoint !== id)
+  );
+};
+
+const addWaypoint = () => {
+  const used = new Set([from, to, ...waypoints]);
+  const nextPort = PORTS.find(p => !used.has(p.id));
+
+  if (nextPort) {
+    setWaypoints(previous => [...previous, nextPort.id]);
+  }
+};
+
+const removeWaypoint = (index) => {
+  setWaypoints(previous =>
+    previous.filter((_, i) => i !== index)
+  );
+};
+
+const updateWaypoint = (index, id) => {
+  setWaypoints(previous =>
+    previous.map((waypoint, i) =>
+      i === index ? id : waypoint
+    )
+  );
+};
   const format=n=>Math.round(n).toLocaleString('en-US');
   const saveVoyage = () => {
   if (!valid || !validSpeed) return;
@@ -140,6 +209,7 @@ const routeCoordinates = valid
     departureTime: departureTime || null,
     arrivalTime: arrivalTime ? arrivalTime.toISOString() : null,
     savedAt: new Date().toISOString()
+    waypoints: selectedWaypoints.map(p => p.name),
   };
 
   setSavedVoyages(previous => [voyage, ...previous]);
@@ -172,6 +242,12 @@ const printVoyageReport = (voyage) => {
         <h2>Voyage Planning Report</h2>
         <div class="item"><b>Departure:</b> ${voyage.from}</div>
         <div class="item"><b>Destination:</b> ${voyage.to}</div>
+        <div class="item">
+  <b>Waypoints:</b>
+  ${voyage.waypoints?.length
+    ? voyage.waypoints.join(' → ')
+    : 'None'}
+</div>
         <div class="item"><b>Estimated distance:</b> ${voyage.distance} NM</div>
         <div class="item"><b>Vessel speed:</b> ${voyage.speed} knots</div>
         <div class="item"><b>Departure:</b> ${voyage.departureTime ? new Date(voyage.departureTime).toLocaleString() : 'Not specified'}</div>
@@ -224,6 +300,60 @@ const printVoyageReport = (voyage) => {
               <label className="port-field"><span>DESTINATION PORT</span><div className="field-inner"><span className="field-dot destination"></span><select value={to} onChange={e=>setPort('to',e.target.value)}>{PORTS.map(p=><option key={p.id} value={p.id}>{p.name} — {p.country}</option>)}</select></div></label>
               <label className="speed-field"><span>VESSEL SPEED</span><div className="speed-input"><input type="number" min="1" max="40" value={speed} onChange={e=>setSpeed(e.target.value)}/><span>kn</span></div></label>
             </div>
+            <div className="planner-head" style={{marginTop: 24}}>
+  <div className="section-title">
+    <span className="section-index">02</span>
+    <div>
+      <h2>Intermediate waypoints</h2>
+      <p>Add ports between your departure and destination.</p>
+    </div>
+  </div>
+  <button
+    className="save-voyage-button"
+    onClick={addWaypoint}
+    disabled={waypoints.length >= PORTS.length - 2}
+  >
+    + Add waypoint
+  </button>
+</div>
+
+{waypoints.map((waypointId, index) => (
+  <div className="route-fields" key={`${waypointId}-${index}`}>
+    <label className="port-field">
+      <span>WAYPOINT {index + 1}</span>
+      <div className="field-inner">
+        <span className="field-dot destination"></span>
+        <select
+          value={waypointId}
+          onChange={e => updateWaypoint(index, e.target.value)}
+        >
+          {PORTS.filter(p =>
+            p.id === waypointId ||
+            (
+              p.id !== from &&
+              p.id !== to &&
+              !waypoints.some(
+                (id, i) => i !== index && id === p.id
+              )
+            )
+          ).map(p => (
+            <option key={p.id} value={p.id}>
+              {p.name} — {p.country}
+            </option>
+          ))}
+        </select>
+      </div>
+    </label>
+
+    <button
+      className="swap-button"
+      onClick={() => removeWaypoint(index)}
+      title="Remove waypoint"
+    >
+      ×
+    </button>
+  </div>
+))}
             <div className="schedule-field">
   <label htmlFor="departure-time">
     PLANNED DEPARTURE (DEVICE LOCAL TIME)
@@ -277,7 +407,13 @@ const printVoyageReport = (voyage) => {
       {savedVoyages.map(v => (
         <article className="saved-voyage" key={v.id}>
           <div>
-            <b>{v.from} → {v.to}</b>
+            <b>
+  {v.from}
+  {v.waypoints?.length
+    ? ' → ' + v.waypoints.join(' → ')
+    : ''}
+  {' → ' + v.to}
+</b>
             <p>{v.distance.toLocaleString()} NM · {v.speed} knots</p>
             <small>
               Departure: {v.departureTime
