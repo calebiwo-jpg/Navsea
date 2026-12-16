@@ -98,6 +98,53 @@ const arrivalLabel = arrivalTime && !Number.isNaN(arrivalTime.getTime())
 const deleteVoyage = (id) => {
   setSavedVoyages(previous => previous.filter(v => v.id !== id));
 };
+const printVoyageReport = (voyage) => {
+  const report = `
+    <html>
+      <head>
+        <title>NAVSEA Voyage Report</title>
+        <style>
+          body {
+            font-family: Arial, sans-serif;
+            padding: 40px;
+            color: #102b40;
+          }
+          h1 { color: #087f9c; }
+          .item {
+            padding: 14px 0;
+            border-bottom: 1px solid #ddd;
+          }
+          small { color: #667; }
+        </style>
+      </head>
+      <body>
+        <h1>NAVSEA</h1>
+        <h2>Voyage Planning Report</h2>
+        <div class="item"><b>Departure:</b> ${voyage.from}</div>
+        <div class="item"><b>Destination:</b> ${voyage.to}</div>
+        <div class="item"><b>Estimated distance:</b> ${voyage.distance} NM</div>
+        <div class="item"><b>Vessel speed:</b> ${voyage.speed} knots</div>
+        <div class="item"><b>Departure:</b> ${voyage.departureTime ? new Date(voyage.departureTime).toLocaleString() : 'Not specified'}</div>
+        <div class="item"><b>Estimated arrival:</b> ${voyage.arrivalTime ? new Date(voyage.arrivalTime).toLocaleString() : 'Not calculated'}</div>
+        <br/>
+        <small>
+          Preliminary planning estimate only. Not a navigationally
+          validated passage plan. Consult official nautical charts,
+          publications and bridge procedures.
+        </small>
+        <script>window.onload = () => window.print();</script>
+      </body>
+    </html>
+  `;
+
+  const reportWindow = window.open('', '_blank');
+  if (!reportWindow) {
+    alert('Allow pop-ups to generate your report.');
+    return;
+  }
+  reportWindow.document.write(report);
+  reportWindow.document.close();
+};
   return <div className="shell">
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><Waves size={22}/></div><div><div className="brand-name">NAVSEA</div><div className="brand-sub">MARITIME INTELLIGENCE</div></div></div>
@@ -194,9 +241,16 @@ const deleteVoyage = (id) => {
             </small>
           </div>
 
-          <button onClick={() => deleteVoyage(v.id)}>
-            Delete
-          </button>
+          <div className="saved-voyage-actions">
+  <button onClick={() => printVoyageReport(v)}>
+    <BookOpen size={15}/> Report
+  </button>
+
+  <button onClick={() => deleteVoyage(v.id)}>
+    Delete
+  </button>
+</div>
+        
         </article>
       ))}
     </div>
