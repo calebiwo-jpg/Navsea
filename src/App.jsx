@@ -312,7 +312,18 @@ const printVoyageReport = (voyage) => {
               <MapContainer center={[22,20]} zoom={2} minZoom={2} maxZoom={9} scrollWheelZoom={true} worldCopyJump={true}>
                 <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/>
                 {PORTS.map(p=><Marker key={p.id} position={[p.lat,p.lng]} icon={markerIcon}><Popup><b>{p.name}</b><br/>{p.country}<br/><button className="popup-select" onClick={()=>selectPort(p.id)}>Use in route</button></Popup></Marker>)}
-                {valid&&<><Polyline positions={[[departure.lat,departure.lng],[destination.lat,destination.lng]]} pathOptions={{color:'#22c7df',weight:3,dashArray:'8 8',opacity:.95}}/><FitRoute points={route}/></>}
+                {valid&&<>
+  <Polyline
+    positions={routeCoordinates}
+    pathOptions={{
+      color: '#22c7df',
+      weight: 3,
+      dashArray: '8 8',
+      opacity: 0.95
+    }}
+  />
+  <FitRoute points={route}/>
+</>}
               </MapContainer>
               <div className="map-overlay"><span className="map-overlay-dot"></span> GENERAL MAP DATA <span className="overlay-divider">•</span> NOT A NAUTICAL CHART</div>
               <div className="map-coordinates">WORLD / WGS84</div>
