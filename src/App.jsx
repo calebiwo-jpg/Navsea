@@ -29,6 +29,52 @@ function distanceNm(a,b) {
   const x=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;
   return 2*R*Math.asin(Math.sqrt(x));
 }
+function greatCirclePoints(a, b, segments = 80) {
+  const toVector = (p) => {
+    const lat = rad(p.lat);
+    const lng = rad(p.lng);
+
+    return [
+      Math.cos(lat) * Math.cos(lng),
+      Math.cos(lat) * Math.sin(lng),
+      Math.sin(lat)
+    ];
+  };
+
+  const A = toVector(a);
+  const B = toVector(b);
+
+  const dot = Math.max(-1, Math.min(1,
+    A[0]*B[0] + A[1]*B[1] + A[2]*B[2]
+  ));
+
+  const omega = Math.acos(dot);
+
+  if (omega < 0.000001) {
+    return [[a.lat, a.lng], [b.lat, b.lng]];
+  }
+
+  const sinOmega = Math.sin(omega);
+  const points = [];
+
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+
+    const wa = Math.sin((1-t)*omega) / sinOmega;
+    const wb = Math.sin(t*omega) / sinOmega;
+
+    const x = wa*A[0] + wb*B[0];
+    const y = wa*A[1] + wb*B[1];
+    const z = wa*A[2] + wb*B[2];
+
+    const lat = Math.atan2(z, Math.sqrt(x*x+y*y));
+    const lng = Math.atan2(y, x);
+
+    points.push([lat * 180 / Math.PI, lng * 180 / Math.PI]);
+  }
+
+  return points;
+}
 function FitRoute({points}) {
   const map=useMap();
   React.useEffect(()=>{ if(points.length===2) map.fitBounds(points.map(p=>[p.lat,p.lng]),{padding:[70,70],maxZoom:5}); },[points,map]);
@@ -73,7 +119,11 @@ const arrivalLabel = arrivalTime && !Number.isNaN(arrivalTime.getTime())
       timeStyle: 'short'
     })
   : 'Choose departure time';
-  const route=valid?[departure,destination]:[];
+  const route = valid ? [departure, destination] : [];
+
+const routeCoordinates = valid
+  ? greatCirclePoints(departure, destination)
+  : [];
   const selectPort=(id)=>{ if(!from || from===to) setFrom(id); else setTo(id); };
   const swap=()=>{setFrom(to);setTo(from);};
   const setPort=(which,id)=>{which==='from'?setFrom(id):setTo(id);};
