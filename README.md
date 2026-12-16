@@ -22,3 +22,6 @@ This project is a Vite app. For GitHub Pages:
 - Basemap tiles are general OpenStreetMap data, not official nautical charts.
 - Weather and AIS are not connected; no live vessel or weather data is represented.
 - Do not use this prototype for real-world navigation or safety-critical decisions.
+
+##Website Link
+-https://calebiwo-jpg.github.io/Navsea/
