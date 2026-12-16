@@ -1,0 +1,122 @@
+import React, { useMemo, useState } from 'react';
+import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
+import L from 'leaflet';
+import { Anchor, ArrowDownUp, BookOpen, Compass, Crosshair, GraduationCap, Menu, Navigation, Search, Ship, Waves, X } from 'lucide-react';
+
+// General-purpose port reference data for the MVP. Coordinates are approximate port-city locations.
+const PORTS = [
+  {id:'alex',name:'Alexandria',country:'Egypt',lat:31.2001,lng:29.9187,region:'Mediterranean'},
+  {id:'suez',name:'Suez',country:'Egypt',lat:29.9668,lng:32.5498,region:'Red Sea'},
+  {id:'port-said',name:'Port Said',country:'Egypt',lat:31.2653,lng:32.3019,region:'Mediterranean'},
+  {id:'lagos',name:'Lagos / Apapa',country:'Nigeria',lat:6.4474,lng:3.3594,region:'Gulf of Guinea'},
+  {id:'durban',name:'Durban',country:'South Africa',lat:-29.8587,lng:31.0218,region:'Indian Ocean'},
+  {id:'rotterdam',name:'Rotterdam',country:'Netherlands',lat:51.9244,lng:4.4777,region:'North Sea'},
+  {id:'singapore',name:'Singapore',country:'Singapore',lat:1.2644,lng:103.8221,region:'Southeast Asia'},
+  {id:'shanghai',name:'Shanghai',country:'China',lat:31.2304,lng:121.4737,region:'East China Sea'},
+  {id:'new-york',name:'New York',country:'United States',lat:40.6892,lng:-74.0445,region:'North Atlantic'},
+  {id:'los-angeles',name:'Los Angeles',country:'United States',lat:33.7361,lng:-118.2639,region:'Pacific'},
+  {id:'mumbai',name:'Mumbai',country:'India',lat:18.9388,lng:72.8354,region:'Arabian Sea'},
+  {id:'tokyo',name:'Tokyo',country:'Japan',lat:35.6175,lng:139.7798,region:'North Pacific'},
+  {id:'istanbul',name:'Istanbul',country:'Türkiye',lat:41.0082,lng:28.9784,region:'Black Sea'},
+  {id:'hamburg',name:'Hamburg',country:'Germany',lat:53.5461,lng:9.9661,region:'North Sea'},
+  {id:'cape-town',name:'Cape Town',country:'South Africa',lat:-33.9249,lng:18.4241,region:'South Atlantic'},
+  {id:'santos',name:'Santos',country:'Brazil',lat:-23.9608,lng:-46.3336,region:'South Atlantic'}
+];
+const markerIcon = L.divIcon({className:'port-marker-wrap',html:'<span class="port-marker"></span>',iconSize:[14,14],iconAnchor:[7,7]});
+const rad = n => n * Math.PI / 180;
+function distanceNm(a,b) {
+  const R = 3440.065, dLat=rad(b.lat-a.lat), dLon=rad(b.lng-a.lng);
+  const x=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(x));
+}
+function FitRoute({points}) {
+  const map=useMap();
+  React.useEffect(()=>{ if(points.length===2) map.fitBounds(points.map(p=>[p.lat,p.lng]),{padding:[70,70],maxZoom:5}); },[points,map]);
+  return null;
+}
+function App() {
+  const [query,setQuery]=useState('');
+  const [from,setFrom]=useState(PORTS[0].id);
+  const [to,setTo]=useState(PORTS[3].id);
+  const [speed,setSpeed]=useState('14');
+  const [activeTab,setActiveTab]=useState('voyage');
+  const [mobileOpen,setMobileOpen]=useState(false);
+  const [notice,setNotice]=useState('');
+  const filtered=useMemo(()=>PORTS.filter(p=>(p.name+' '+p.country+' '+p.region).toLowerCase().includes(query.toLowerCase())),[query]);
+  const departure=PORTS.find(p=>p.id===from), destination=PORTS.find(p=>p.id===to);
+  const valid=departure && destination && from!==to;
+  const nm=valid?distanceNm(departure,destination):0;
+  const hours=valid?nm/Math.max(1,Number(speed)||14):0;
+  const eta=hours?`${Math.floor(hours/24)}d ${Math.round(hours%24)}h`:'—';
+  const route=valid?[departure,destination]:[];
+  const selectPort=(id)=>{ if(!from || from===to) setFrom(id); else setTo(id); };
+  const swap=()=>{setFrom(to);setTo(from);};
+  const setPort=(which,id)=>{which==='from'?setFrom(id):setTo(id);};
+  const format=n=>Math.round(n).toLocaleString('en-US');
+  return <div className="shell">
+    <header className="topbar">
+      <div className="brand"><div className="brand-mark"><Waves size={22}/></div><div><div className="brand-name">NAVSEA</div><div className="brand-sub">MARITIME INTELLIGENCE</div></div></div>
+      <div className="top-center"><span className="live-dot"></span> PLANNING WORKSPACE <span className="top-divider">/</span> GLOBAL VIEW</div>
+      <button className="mobile-menu" onClick={()=>setMobileOpen(!mobileOpen)} aria-label="Toggle menu">{mobileOpen?<X/>:<Menu/>}</button>
+      <div className="top-right"><span className="status-chip"><span className="live-dot"></span> MVP PREVIEW</span><div className="avatar">NS</div></div>
+    </header>
+    <div className="layout">
+      <aside className={`sidebar ${mobileOpen?'open':''}`}>
+        <div className="side-label">WORKSPACE</div>
+        <button className={`nav-item ${activeTab==='voyage'?'active':''}`} onClick={()=>{setActiveTab('voyage');setMobileOpen(false)}}><Compass size={18}/> Voyage planner <span className="nav-count">01</span></button>
+        <button className={`nav-item ${activeTab==='academy'?'active':''}`} onClick={()=>{setActiveTab('academy');setMobileOpen(false)}}><GraduationCap size={18}/> Student academy</button>
+        <div className="side-rule"></div>
+        <div className="side-label">REFERENCE</div>
+        <div className="side-info"><div className="side-icon"><Anchor size={16}/></div><div><b>Port directory</b><small>{PORTS.length} sample ports indexed</small></div></div>
+        <div className="side-info"><div className="side-icon"><Navigation size={16}/></div><div><b>Route estimates</b><small>Great-circle distance</small></div></div>
+        <div className="sidebar-bottom"><div className="safety-icon">i</div><div><b>Planning prototype</b><p>Not for use as a primary navigation system. Always consult official nautical publications and bridge procedures.</p></div></div>
+      </aside>
+      <main className="main">
+        {activeTab==='voyage'?<>
+          <div className="page-heading"><div><div className="eyebrow">GLOBAL OPERATIONS / ROUTE PLANNING</div><h1>Voyage planner<span>.</span></h1><p>Build a preliminary passage plan between ports around the world.</p></div><div className="heading-meta"><span className="meta-icon"><Crosshair size={16}/></span><div><small>MAP COVERAGE</small><b>Global overview</b></div></div></div>
+          <section className="planner-card">
+            <div className="planner-head"><div className="section-title"><span className="section-index">01</span><div><h2>Passage details</h2><p>Choose your departure and destination ports.</p></div></div><span className="draft-tag">PRELIMINARY PLAN</span></div>
+            <div className="route-fields">
+              <label className="port-field"><span>DEPARTURE PORT</span><div className="field-inner"><span className="field-dot origin"></span><select value={from} onChange={e=>setPort('from',e.target.value)}>{PORTS.map(p=><option key={p.id} value={p.id}>{p.name} — {p.country}</option>)}</select></div></label>
+              <button className="swap-button" onClick={swap} title="Swap ports"><ArrowDownUp size={17}/></button>
+              <label className="port-field"><span>DESTINATION PORT</span><div className="field-inner"><span className="field-dot destination"></span><select value={to} onChange={e=>setPort('to',e.target.value)}>{PORTS.map(p=><option key={p.id} value={p.id}>{p.name} — {p.country}</option>)}</select></div></label>
+              <label className="speed-field"><span>VESSEL SPEED</span><div className="speed-input"><input type="number" min="1" max="40" value={speed} onChange={e=>setSpeed(e.target.value)}/><span>kn</span></div></label>
+            </div>
+            {!valid&&<div className="inline-warning">Select two different ports to calculate a route.</div>}
+            <div className="metrics">
+              <div className="metric"><small>EST. DISTANCE</small><strong>{valid?format(nm):'—'} <em>NM</em></strong><span>Great-circle estimate</span></div>
+              <div className="metric"><small>EST. UNDERWAY TIME</small><strong>{eta}</strong><span>At {speed||'—'} knots, continuous</span></div>
+              <div className="metric"><small>ROUTE STATUS</small><strong className="metric-status"><span className="live-dot"></span>{valid?'Calculated':'Awaiting ports'}</strong><span>Not navigationally validated</span></div>
+            </div>
+          </section>
+          <div className="map-section">
+            <div className="map-title"><div><div className="eyebrow">LIVE MAP CANVAS</div><h2>Global maritime view</h2></div><div className="map-legend"><span><i className="legend-origin"></i> Departure</span><span><i className="legend-dest"></i> Destination</span><span><i className="legend-line"></i> Direct estimate</span></div></div>
+            <div className="map-wrap">
+              <MapContainer center={[22,20]} zoom={2} minZoom={2} maxZoom={9} scrollWheelZoom={true} worldCopyJump={true}>
+                <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/>
+                {PORTS.map(p=><Marker key={p.id} position={[p.lat,p.lng]} icon={markerIcon}><Popup><b>{p.name}</b><br/>{p.country}<br/><button className="popup-select" onClick={()=>selectPort(p.id)}>Use in route</button></Popup></Marker>)}
+                {valid&&<><Polyline positions={[[departure.lat,departure.lng],[destination.lat,destination.lng]]} pathOptions={{color:'#22c7df',weight:3,dashArray:'8 8',opacity:.95}}/><FitRoute points={route}/></>}
+              </MapContainer>
+              <div className="map-overlay"><span className="map-overlay-dot"></span> GENERAL MAP DATA <span className="overlay-divider">•</span> NOT A NAUTICAL CHART</div>
+              <div className="map-coordinates">WORLD / WGS84</div>
+            </div>
+            <div className="map-foot"><span><b>{valid?departure.name+' → '+destination.name:'Select ports to plot a route'}</b></span><span>Map tiles require an internet connection.</span></div>
+          </div>
+          <section className="port-search">
+            <div className="port-search-heading"><div><div className="eyebrow">REFERENCE DATABASE</div><h2>Port directory</h2></div><span>{filtered.length} RESULTS</span></div>
+            <div className="search-box"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search port, country or region..."/></div>
+            <div className="port-grid">{filtered.map(p=><button key={p.id} className="port-tile" onClick={()=>selectPort(p.id)}><span className="port-tile-icon"><Anchor size={16}/></span><span><b>{p.name}</b><small>{p.country} · {p.region}</small></span><span className="port-arrow">↗</span></button>)}{filtered.length===0&&<div className="empty">No matching ports. Try another search.</div>}</div>
+          </section>
+        </>:<section className="academy">
+          <div className="eyebrow">LEARNING / DECK OFFICER FOUNDATIONS</div><h1>Student academy<span>.</span></h1><p className="academy-intro">A growing learning space for maritime students. Start with the core concepts below.</p>
+          <div className="academy-banner"><div><span className="academy-kicker">FOUNDATION MODULES</span><h2>Build your maritime knowledge.</h2><p>Structured topics for navigation students and future deck officers.</p></div><div className="academy-art"><Ship size={74}/><Waves size={110}/></div></div>
+          <div className="module-grid">
+            {[['01','Terrestrial navigation','Charts, coordinates, latitude, longitude and basic plotting.','12 topics'],['02','COLREGs foundations','Rules of the road, lights, shapes and sound signals.','10 topics'],['03','Meteorology','Weather systems, pressure, wind and sea conditions.','8 topics'],['04','Seamanship','Watchkeeping, knots, safety culture and deck operations.','9 topics']].map(m=><article className="module" key={m[0]}><span className="module-num">{m[0]}</span><BookOpen size={20}/><h3>{m[1]}</h3><p>{m[2]}</p><small>{m[3]} · CONTENT COMING SOON</small></article>)}
+          </div>
+        </section>}
+        <footer><span>© 2026 NAVSEA · EARLY MVP</span><span>BUILT FOR THE MARITIME COMMUNITY</span></footer>
+      </main>
+    </div>
+  </div>;
+}
+export default App;
