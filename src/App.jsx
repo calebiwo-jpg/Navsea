@@ -39,6 +39,7 @@ function App() {
   const [from,setFrom]=useState(PORTS[0].id);
   const [to,setTo]=useState(PORTS[3].id);
   const [speed,setSpeed]=useState('14');
+  const [departureTime,setDepartureTime]=useState('');
   const [activeTab,setActiveTab]=useState('voyage');
   const [mobileOpen,setMobileOpen]=useState(false);
   const [notice,setNotice]=useState('');
@@ -46,8 +47,21 @@ function App() {
   const departure=PORTS.find(p=>p.id===from), destination=PORTS.find(p=>p.id===to);
   const valid=departure && destination && from!==to;
   const nm=valid?distanceNm(departure,destination):0;
-  const hours=valid?nm/Math.max(1,Number(speed)||14):0;
-  const eta=hours?`${Math.floor(hours/24)}d ${Math.round(hours%24)}h`:'—';
+  const speedKn = Number(speed);
+const validSpeed = Number.isFinite(speedKn) && speedKn >= 1 && speedKn <= 40;
+const hours = valid && validSpeed ? nm / speedKn : 0;
+const eta = hours ? `${Math.floor(hours/24)}d ${Math.round(hours%24)}h` : '—';
+
+const arrivalTime = valid && validSpeed && departureTime && hours > 0
+  ? new Date(new Date(departureTime).getTime() + hours * 3600000)
+  : null;
+
+const arrivalLabel = arrivalTime && !Number.isNaN(arrivalTime.getTime())
+  ? arrivalTime.toLocaleString(undefined, {
+      dateStyle: 'medium',
+      timeStyle: 'short'
+    })
+  : 'Choose departure time';
   const route=valid?[departure,destination]:[];
   const selectPort=(id)=>{ if(!from || from===to) setFrom(id); else setTo(id); };
   const swap=()=>{setFrom(to);setTo(from);};
