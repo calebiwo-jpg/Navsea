@@ -92,7 +92,7 @@ function FitRoute({points}) {
 
   return null;
 }
-}
+
 function App() {
   const [query,setQuery]=useState('');
   const [from,setFrom]=useState(PORTS[0].id);
@@ -208,7 +208,7 @@ const updateWaypoint = (index, id) => {
     speed: speedKn,
     departureTime: departureTime || null,
     arrivalTime: arrivalTime ? arrivalTime.toISOString() : null,
-    savedAt: new Date().toISOString()
+    savedAt: new Date().toISOString(),
     waypoints: selectedWaypoints.map(p => p.name),
   };
 
@@ -450,16 +450,24 @@ const printVoyageReport = (voyage) => {
                 {PORTS.map(p=><Marker key={p.id} position={[p.lat,p.lng]} icon={markerIcon}><Popup><b>{p.name}</b><br/>{p.country}<br/><button className="popup-select" onClick={()=>selectPort(p.id)}>Use in route</button></Popup></Marker>)}
                 {valid&&<>
   <Polyline
-    positions={routeCoordinates}
-    pathOptions={{
-      color: '#22c7df',
-      weight: 3,
-      dashArray: '8 8',
-      opacity: 0.95
-    }}
-  />
-  <FitRoute points={route}/>
-</>}
+   {valid && (
+  <>
+    {routeSegments.map((segment, index) => (
+      <Polyline
+        key={index}
+        positions={segment}
+        pathOptions={{
+          color: '#22c7df',
+          weight: 3,
+          dashArray: '8 8',
+          opacity: 0.95
+        }}
+      />
+    ))}
+
+    <FitRoute points={route}/>
+  </>
+)}
               </MapContainer>
               <div className="map-overlay"><span className="map-overlay-dot"></span> GENERAL MAP DATA <span className="overlay-divider">•</span> NOT A NAUTICAL CHART</div>
               <div className="map-coordinates">WORLD / WGS84</div>
