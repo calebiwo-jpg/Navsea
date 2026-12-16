@@ -448,8 +448,6 @@ const printVoyageReport = (voyage) => {
               <MapContainer center={[22,20]} zoom={2} minZoom={2} maxZoom={9} scrollWheelZoom={true} worldCopyJump={true}>
                 <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/>
                 {PORTS.map(p=><Marker key={p.id} position={[p.lat,p.lng]} icon={markerIcon}><Popup><b>{p.name}</b><br/>{p.country}<br/><button className="popup-select" onClick={()=>selectPort(p.id)}>Use in route</button></Popup></Marker>)}
-                {valid&&<>
-  <Polyline
    {valid && (
   <>
     {routeSegments.map((segment, index) => (
