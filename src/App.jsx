@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { Anchor, ArrowDownUp, BookOpen, Compass, Crosshair, GraduationCap, Menu, Navigation, Search, Ship, Waves, X } from 'lucide-react';
@@ -43,6 +43,17 @@ function App() {
   const [activeTab,setActiveTab]=useState('voyage');
   const [mobileOpen,setMobileOpen]=useState(false);
   const [notice,setNotice]=useState('');
+  const [savedVoyages, setSavedVoyages] = useState(() => {
+  try {
+    return JSON.parse(localStorage.getItem('navsea-voyages') || '[]');
+  } catch {
+    return [];
+  }
+});
+
+useEffect(() => {
+  localStorage.setItem('navsea-voyages', JSON.stringify(savedVoyages));
+}, [savedVoyages]);
   const filtered=useMemo(()=>PORTS.filter(p=>(p.name+' '+p.country+' '+p.region).toLowerCase().includes(query.toLowerCase())),[query]);
   const departure=PORTS.find(p=>p.id===from), destination=PORTS.find(p=>p.id===to);
   const valid=departure && destination && from!==to;
@@ -67,6 +78,26 @@ const arrivalLabel = arrivalTime && !Number.isNaN(arrivalTime.getTime())
   const swap=()=>{setFrom(to);setTo(from);};
   const setPort=(which,id)=>{which==='from'?setFrom(id):setTo(id);};
   const format=n=>Math.round(n).toLocaleString('en-US');
+  const saveVoyage = () => {
+  if (!valid || !validSpeed) return;
+
+  const voyage = {
+    id: Date.now(),
+    from: departure.name,
+    to: destination.name,
+    distance: Math.round(nm),
+    speed: speedKn,
+    departureTime: departureTime || null,
+    arrivalTime: arrivalTime ? arrivalTime.toISOString() : null,
+    savedAt: new Date().toISOString()
+  };
+
+  setSavedVoyages(previous => [voyage, ...previous]);
+};
+
+const deleteVoyage = (id) => {
+  setSavedVoyages(previous => previous.filter(v => v.id !== id));
+};
   return <div className="shell">
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><Waves size={22}/></div><div><div className="brand-name">NAVSEA</div><div className="brand-sub">MARITIME INTELLIGENCE</div></div></div>
@@ -121,7 +152,56 @@ const arrivalLabel = arrivalTime && !Number.isNaN(arrivalTime.getTime())
     Time is displayed in your device's local timezone.
   </small>
 </div>
+<div className="voyage-actions">
+  <button
+    className="save-voyage-button"
+    onClick={saveVoyage}
+    disabled={!valid || !validSpeed}
+  >
+    <Anchor size={17} />
+    Save voyage plan
+  </button>
+  <span>{savedVoyages.length} saved voyages</span>
+</div>
           </section>
+          <section className="voyage-history">
+  <div className="port-search-heading">
+    <div>
+      <div className="eyebrow">YOUR RECORDS</div>
+      <h2>Saved voyages</h2>
+    </div>
+    <span>{savedVoyages.length} SAVED</span>
+  </div>
+
+  {savedVoyages.length === 0 ? (
+    <p className="empty">Your saved voyage plans will appear here.</p>
+  ) : (
+    <div className="saved-voyage-list">
+      {savedVoyages.map(v => (
+        <article className="saved-voyage" key={v.id}>
+          <div>
+            <b>{v.from} → {v.to}</b>
+            <p>{v.distance.toLocaleString()} NM · {v.speed} knots</p>
+            <small>
+              Departure: {v.departureTime
+                ? new Date(v.departureTime).toLocaleString()
+                : 'Not specified'}
+            </small>
+            <small>
+              Estimated arrival: {v.arrivalTime
+                ? new Date(v.arrivalTime).toLocaleString()
+                : 'Not calculated'}
+            </small>
+          </div>
+
+          <button onClick={() => deleteVoyage(v.id)}>
+            Delete
+          </button>
+        </article>
+      ))}
+    </div>
+  )}
+</section>
           <div className="map-section">
             <div className="map-title"><div><div className="eyebrow">LIVE MAP CANVAS</div><h2>Global maritime view</h2></div><div className="map-legend"><span><i className="legend-origin"></i> Departure</span><span><i className="legend-dest"></i> Destination</span><span><i className="legend-line"></i> Direct estimate</span></div></div>
             <div className="map-wrap">
