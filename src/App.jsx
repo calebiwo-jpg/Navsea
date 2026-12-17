@@ -22,7 +22,17 @@ const PORTS = [
   {id:'cape-town',name:'Cape Town',country:'South Africa',lat:-33.9249,lng:18.4241,region:'South Atlantic'},
   {id:'santos',name:'Santos',country:'Brazil',lat:-23.9608,lng:-46.3336,region:'South Atlantic'}
 ];
-const markerIcon = L.divIcon({className:'port-marker-wrap',html:'<span class="port-marker"></span>',iconSize:[14,14],iconAnchor:[7,7]});
+const createPortIcon = (type = '') => L.divIcon({
+  className: 'port-marker-wrap',
+  html: `<span class="port-marker ${type}"></span>`,
+  iconSize: [18, 18],
+  iconAnchor: [9, 9]
+});
+
+const markerIcon = createPortIcon();
+const originMarkerIcon = createPortIcon('origin');
+const destinationMarkerIcon = createPortIcon('destination');
+const waypointMarkerIcon = createPortIcon('waypoint');
 const rad = n => n * Math.PI / 180;
 function distanceNm(a,b) {
   const R = 3440.065, dLat=rad(b.lat-a.lat), dLon=rad(b.lng-a.lng);
