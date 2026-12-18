@@ -455,6 +455,17 @@ const printVoyageReport = (voyage) => {
   />
 </div>
             {!valid&&<div className="inline-warning">Select two different ports to calculate a route.</div>}
+            {notice && (
+  <div className="inline-warning">
+    {notice}
+    <button
+      onClick={() => setNotice('')}
+      style={{ marginLeft: 10 }}
+    >
+      Dismiss
+    </button>
+  </div>
+)}
             <div className="metrics">
               <div className="metric"><small>EST. DISTANCE</small><strong>{valid?format(nm):'—'} <em>NM</em></strong><span>Great-circle estimate</span></div>
               <div className="metric"><small>EST. UNDERWAY TIME</small><strong>{eta}</strong><span>At {speed||'—'} knots, continuous</span></div>
@@ -475,7 +486,7 @@ const printVoyageReport = (voyage) => {
     disabled={!valid || !validSpeed}
   >
     <Anchor size={17} />
-    Save voyage plan
+    {editingVoyageId ? 'Update saved voyage' : 'Save voyage plan'}
   </button>
   <span>{savedVoyages.length} saved voyages</span>
 </div>
