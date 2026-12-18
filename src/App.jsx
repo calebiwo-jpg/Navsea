@@ -114,33 +114,13 @@ function App() {
   const [mobileOpen,setMobileOpen]=useState(false);
   const [notice,setNotice]=useState('');
   const [editingVoyageId, setEditingVoyageId] = useState(null);
- const saveVoyage = () => {
-  if (!valid || !validSpeed) return;
-
-  const voyage = {
-    id: editingVoyageId ?? Date.now(),
-    from: departure.name,
-    to: destination.name,
-    fromId: from,
-    toId: to,
-    distance: Math.round(nm),
-    speed: speedKn,
-    departureTime: departureTime || null,
-    arrivalTime: arrivalTime ? arrivalTime.toISOString() : null,
-    savedAt: new Date().toISOString(),
-    waypoints: selectedWaypoints.map(p => p.name),
-    waypointIds: [...waypoints],
-  };
-
-  setSavedVoyages(previous =>
-    editingVoyageId
-      ? previous.map(v => v.id === editingVoyageId ? voyage : v)
-      : [voyage, ...previous]
-  );
-
-  setEditingVoyageId(null);
-  setNotice(editingVoyageId ? 'Voyage updated.' : 'Voyage saved.');
-};
+  const [savedVoyages, setSavedVoyages] = useState(() => {
+  try {
+    return JSON.parse(localStorage.getItem('navsea-voyages') || '[]');
+  } catch {
+    return [];
+  }
+});
 
 useEffect(() => {
   localStorage.setItem('navsea-voyages', JSON.stringify(savedVoyages));
