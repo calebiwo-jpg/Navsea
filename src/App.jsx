@@ -113,13 +113,34 @@ function App() {
   const [activeTab,setActiveTab]=useState('voyage');
   const [mobileOpen,setMobileOpen]=useState(false);
   const [notice,setNotice]=useState('');
-  const [savedVoyages, setSavedVoyages] = useState(() => {
-  try {
-    return JSON.parse(localStorage.getItem('navsea-voyages') || '[]');
-  } catch {
-    return [];
-  }
-});
+  const [editingVoyageId, setEditingVoyageId] = useState(null);
+ const saveVoyage = () => {
+  if (!valid || !validSpeed) return;
+
+  const voyage = {
+    id: editingVoyageId ?? Date.now(),
+    from: departure.name,
+    to: destination.name,
+    fromId: from,
+    toId: to,
+    distance: Math.round(nm),
+    speed: speedKn,
+    departureTime: departureTime || null,
+    arrivalTime: arrivalTime ? arrivalTime.toISOString() : null,
+    savedAt: new Date().toISOString(),
+    waypoints: selectedWaypoints.map(p => p.name),
+    waypointIds: [...waypoints],
+  };
+
+  setSavedVoyages(previous =>
+    editingVoyageId
+      ? previous.map(v => v.id === editingVoyageId ? voyage : v)
+      : [voyage, ...previous]
+  );
+
+  setEditingVoyageId(null);
+  setNotice(editingVoyageId ? 'Voyage updated.' : 'Voyage saved.');
+};
 
 useEffect(() => {
   localStorage.setItem('navsea-voyages', JSON.stringify(savedVoyages));
@@ -198,6 +219,17 @@ const removeWaypoint = (index) => {
     previous.filter((_, i) => i !== index)
   );
 };
+  const moveWaypoint = (index, direction) => {
+  setWaypoints(previous => {
+    const next = [...previous];
+    const target = index + direction;
+
+    if (target < 0 || target >= next.length) return previous;
+
+    [next[index], next[target]] = [next[target], next[index]];
+    return next;
+  });
+};
 
 const updateWaypoint = (index, id) => {
   setWaypoints(previous =>
@@ -223,6 +255,33 @@ const updateWaypoint = (index, id) => {
   };
 
   setSavedVoyages(previous => [voyage, ...previous]);
+};
+  const loadVoyage = (voyage) => {
+  const loadedFrom = voyage.fromId ||
+    PORTS.find(p => p.name === voyage.from)?.id;
+
+  const loadedTo = voyage.toId ||
+    PORTS.find(p => p.name === voyage.to)?.id;
+
+  const loadedWaypoints = voyage.waypointIds ||
+    (voyage.waypoints || [])
+      .map(name => PORTS.find(p => p.name === name)?.id)
+      .filter(Boolean);
+
+  if (!loadedFrom || !loadedTo) {
+    setNotice('Could not restore this voyage: a port is missing.');
+    return;
+  }
+
+  setFrom(loadedFrom);
+  setTo(loadedTo);
+  setWaypoints(loadedWaypoints);
+  setSpeed(String(voyage.speed || 14));
+  setDepartureTime(voyage.departureTime || '');
+  setEditingVoyageId(voyage.id);
+  setActiveTab('voyage');
+  setNotice('Voyage loaded. Make your changes and save.');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 
 const deleteVoyage = (id) => {
@@ -355,13 +414,33 @@ const printVoyageReport = (voyage) => {
       </div>
     </label>
 
-    <button
-      className="swap-button"
-      onClick={() => removeWaypoint(index)}
-      title="Remove waypoint"
-    >
-      ×
-    </button>
+   <div className="waypoint-actions">
+  <button
+    className="swap-button"
+    onClick={() => moveWaypoint(index, -1)}
+    disabled={index === 0}
+    title="Move up"
+  >
+    ↑
+  </button>
+
+  <button
+    className="swap-button"
+    onClick={() => moveWaypoint(index, 1)}
+    disabled={index === waypoints.length - 1}
+    title="Move down"
+  >
+    ↓
+  </button>
+
+  <button
+    className="swap-button"
+    onClick={() => removeWaypoint(index)}
+    title="Remove waypoint"
+  >
+    ×
+  </button>
+</div>
   </div>
 ))}
             <div className="schedule-field">
@@ -437,7 +516,11 @@ const printVoyageReport = (voyage) => {
             </small>
           </div>
 
-          <div className="saved-voyage-actions">
+        <div className="saved-voyage-actions">
+  <button onClick={() => loadVoyage(v)}>
+    <Compass size={15}/> Load / Edit
+  </button>
+
   <button onClick={() => printVoyageReport(v)}>
     <BookOpen size={15}/> Report
   </button>
